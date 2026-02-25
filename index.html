@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="alternate icon" href="favicon.ico" />
+
+<title>Harmonic Tension Engine</title>
+<style>
+:root { --bg:#0f1115; --panel:#171a21; --panel2:#1f2430; --text:#e8ecf1; --muted:#a5afbd; --accent:#7cc7ff; --border:#2b3242; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; color:var(--text); background:linear-gradient(180deg,#0d0f14,#121722 45%,#10141d); min-height:100vh; }
+.app { max-width:1280px; margin:0 auto; padding:16px; display:grid; gap:14px; }
+.panel { background:rgba(23,26,33,.96); border:1px solid var(--border); border-radius:14px; padding:12px; box-shadow:0 8px 24px rgba(0,0,0,.22); }
+.logoPanel {text-align: center;}
+h1 { font-size:20px; margin:0 0 4px 0; }
+.sub { color:var(--muted); font-size:13px; margin:0; }
+
+.logoWrap { display:flex; justify-content:center; margin: 2px 0 8px 0; }
+.logoWrap svg { max-width: 240px; width: min(70%, 240px); height: auto; display:block; }
+
+.row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+button { background:#1d2b3f; color:var(--text); border:1px solid #415372; border-radius:10px; padding:9px 12px; cursor:pointer; font-weight:600; }
+button.secondary { background:#202631; border-color:#384256; }
+button:hover { filter:brightness(1.08); }
+.status { font-size:12px; color:var(--muted); }
+
+.panelTopBar { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:10px; }
+.panelTopBar .right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+/* Equal-width control boxes */
+.topgrid {
+  display:grid;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  gap:10px;
+  align-items:stretch;
+}
+.midiGrid {
+  display:grid;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  gap:10px;
+  align-items:stretch;
+}
+.control {
+  background:var(--panel2); border:1px solid var(--border); border-radius:12px; padding:10px; min-height:84px;
+  display:flex; flex-direction:column; justify-content:flex-start;
+}
+.control label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+.control .value { font-weight:600; font-size:13px; margin-top:6px; min-height:16px; }
+.control input[type="range"] { width:100%; }
+.control select, .control input[type="text"] {
+  width:100%; background:#12161f; color:var(--text); border:1px solid #394155; border-radius:8px; padding:7px 8px;
+}
+
+.slidersWrap { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:10px; align-items:end; }
+.pairCard { background:var(--panel2); border:1px solid var(--border); border-radius:12px; padding:10px 8px; display:grid; justify-items:center; gap:6px; min-height:430px; }
+.pairTitle { font-size:12px; color:var(--muted); }
+.noteLabel { font-size:13px; font-weight:700; color:var(--accent); min-height:18px; }
+.freqLabel { font-size:11px; color:var(--muted); text-align:center; line-height:1.25; min-height:32px; }
+.vslider { writing-mode:vertical-lr; direction:rtl; width:28px; height:150px; margin:2px 0; padding:0; }
+.gainVal { font-size:12px; font-variant-numeric:tabular-nums; }
+.mini { display:grid; grid-template-columns:1fr; gap:3px; width:100%; }
+.mini .miniLbl { font-size:10px; color:var(--muted); text-align:center; }
+.mini .miniVal { font-size:10px; color:var(--text); text-align:center; min-height:12px; }
+.tag { display:inline-block; border:1px solid var(--border); border-radius:999px; padding:3px 8px; font-size:11px; color:var(--muted); background:#111722; }
+.footerNote { font-size:12px; color:var(--muted); line-height:1.45; }
+.presetList { max-height:140px; overflow:auto; border:1px solid var(--border); border-radius:8px; padding:6px; background:#12161f; }
+.presetItem { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px; border-radius:8px; }
+.presetItem:hover { background:#1a2030; }
+.presetName { font-size:12px; }
+.small { font-size:11px; color:var(--muted); line-height:1.35; }
+
+@media (max-width:1100px){
+  .topgrid, .midiGrid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .slidersWrap { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (max-width:700px){
+  .topgrid, .midiGrid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width:560px){
+  .slidersWrap { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .panelTopBar { flex-direction:column; align-items:stretch; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="panel logoPanel">
+    <div class="logoWrap">
+      <svg width="100%" height="100%" viewBox="0 0 899 127" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+          <g transform="matrix(1,0,0,1,-498.637984,-322.937008)">
+              <g transform="matrix(0.178153,0,0,0.178153,487.369336,17.146178)">
+                  <g transform="matrix(1,0,0,1,50.518356,0)">
+                      <path d="M1144.89,1884.845L1240.782,1884.845L1240.782,2231.696C1240.782,2269.721 1231.87,2303.17 1214.046,2332.045C1196.222,2360.919 1171.15,2383.496 1138.83,2399.775C1106.509,2416.054 1068.723,2424.194 1025.47,2424.194C982.218,2424.194 944.431,2416.054 912.11,2399.775C879.79,2383.496 854.658,2360.919 836.716,2332.045C818.773,2303.17 809.802,2269.721 809.802,2231.696L809.802,1884.845L906.05,1884.845L906.05,2223.854C906.05,2246.193 910.922,2265.918 920.666,2283.029C930.41,2300.14 944.253,2313.627 962.195,2323.489C980.138,2333.352 1001.23,2338.283 1025.47,2338.283C1049.711,2338.283 1070.743,2333.352 1088.566,2323.489C1106.39,2313.627 1120.233,2300.14 1130.096,2283.029C1139.959,2265.918 1144.89,2246.193 1144.89,2223.854L1144.89,1884.845Z" style="fill:white;fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1,0,0,1,50.518356,0)">
+                      <path d="M1740.22,1884.845L1740.22,2415.995L1653.953,2415.995L1404.063,2054.171L1399.428,2054.171L1399.428,2415.995L1303.18,2415.995L1303.18,1884.845L1389.447,1884.845L1639.337,2246.668L1643.971,2246.668L1643.971,1884.845L1740.22,1884.845Z" style="fill:white;fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1,0,0,1,50.518356,0)">
+                      <path d="M2137.706,1884.845L2233.598,1884.845L2233.598,2231.696C2233.598,2269.721 2224.686,2303.17 2206.862,2332.045C2189.039,2360.919 2163.966,2383.496 2131.646,2399.775C2099.325,2416.054 2061.539,2424.194 2018.286,2424.194C1975.034,2424.194 1937.247,2416.054 1904.927,2399.775C1872.606,2383.496 1847.475,2360.919 1829.532,2332.045C1811.589,2303.17 1802.618,2269.721 1802.618,2231.696L1802.618,1716.45L1898.867,1716.45L1898.867,2223.854C1898.867,2246.193 1903.738,2265.918 1913.482,2283.029C1923.226,2300.14 1937.069,2313.627 1955.012,2323.489C1972.954,2333.352 1994.046,2338.283 2018.286,2338.283C2042.527,2338.283 2063.559,2333.352 2081.383,2323.489C2099.207,2313.627 2113.05,2300.14 2122.912,2283.029C2132.775,2265.918 2137.706,2246.193 2137.706,2223.854L2137.706,1884.845Z" style="fill:white;fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1,0,0,1,39.292055,0)">
+                      <path d="M2483.503,2424.194C2442.151,2424.194 2406.266,2417.777 2375.847,2404.944C2345.427,2392.111 2321.662,2373.396 2304.551,2348.799C2287.44,2324.202 2278.172,2294.317 2276.746,2259.145L2371.569,2259.145C2372.995,2277.682 2378.699,2293.07 2388.68,2305.309C2398.661,2317.548 2411.791,2326.757 2428.071,2332.936C2444.35,2339.115 2462.471,2342.204 2482.433,2342.204C2503.347,2342.204 2521.765,2338.996 2537.687,2332.579C2553.61,2326.163 2566.086,2317.251 2575.117,2305.844C2584.148,2294.436 2588.663,2281.128 2588.663,2265.918C2588.663,2252.134 2584.623,2240.787 2576.543,2231.875C2568.463,2222.963 2557.293,2215.417 2543.034,2209.238C2528.775,2203.059 2512.021,2197.593 2492.771,2192.84L2432.527,2177.155C2388.799,2165.986 2354.339,2148.934 2329.148,2126.001C2303.957,2103.068 2291.362,2072.47 2291.362,2034.208C2291.362,2002.838 2299.798,1975.449 2316.672,1952.04C2333.545,1928.632 2356.656,1910.392 2386.006,1897.321C2415.356,1884.25 2448.568,1877.715 2485.642,1877.715C2523.428,1877.715 2556.58,1884.25 2585.099,1897.321C2613.617,1910.392 2635.956,1928.454 2652.116,1951.506C2668.276,1974.558 2676.713,2001.056 2677.426,2031L2584.386,2031C2582.009,2008.185 2571.968,1990.54 2554.263,1978.063C2536.558,1965.587 2513.328,1959.348 2484.572,1959.348C2464.609,1959.348 2447.439,1962.319 2433.061,1968.26C2418.683,1974.201 2407.692,1982.4 2400.087,1992.857C2392.482,2003.314 2388.68,2015.196 2388.68,2028.505C2388.68,2043.239 2393.136,2055.3 2402.048,2064.687C2410.96,2074.074 2422.367,2081.62 2436.27,2087.323C2450.172,2093.027 2464.372,2097.78 2478.868,2101.582L2528.419,2114.059C2548.381,2118.812 2567.631,2125.169 2586.168,2133.131C2604.705,2141.092 2621.4,2151.073 2636.253,2163.075C2651.106,2175.076 2662.87,2189.632 2671.544,2206.743C2680.218,2223.854 2684.556,2243.935 2684.556,2266.988C2684.556,2297.882 2676.594,2325.153 2660.672,2348.799C2644.749,2372.445 2621.816,2390.923 2591.872,2404.231C2561.928,2417.54 2525.805,2424.194 2483.503,2424.194Z" style="fill:white;fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1,0,0,1,28.065753,0)">
+                      <path d="M2787.948,2415.995L2684.926,2415.995L2872.433,1884.845L2990.783,1884.845L3177.934,2415.995L3075.268,2415.995L2933.391,1993.926L2929.113,1993.926L2787.948,2415.995ZM2791.513,2207.812L3071.347,2207.812L3071.347,2284.811L2791.513,2284.811L2791.513,2207.812Z" style="fill:white;fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1,0,0,1,28.065753,0)">
+                      <path d="M3205.753,2415.995L3205.753,1884.845L3409.658,1884.845C3447.92,1884.845 3479.765,1890.845 3505.194,1902.847C3530.622,1914.848 3549.634,1931.246 3562.23,1952.04C3574.825,1972.835 3581.123,1996.303 3581.123,2022.445C3581.123,2044.071 3577.024,2062.548 3568.825,2077.877C3560.626,2093.205 3549.515,2105.622 3535.494,2115.129C3521.473,2124.635 3505.788,2131.526 3488.439,2135.804L3488.439,2141.151C3507.451,2141.864 3525.572,2147.508 3542.802,2158.084C3560.032,2168.659 3574.172,2183.453 3585.223,2202.465C3596.273,2221.477 3601.799,2244.411 3601.799,2271.265C3601.799,2298.833 3595.204,2323.489 3582.014,2345.234C3568.825,2366.979 3548.862,2384.209 3522.126,2396.923C3495.39,2409.638 3461.703,2415.995 3421.065,2415.995L3205.753,2415.995ZM3302.002,2335.788L3405.38,2335.788C3440.315,2335.788 3465.565,2329.015 3481.131,2315.468C3496.697,2301.922 3504.481,2284.693 3504.481,2263.779C3504.481,2247.857 3500.559,2233.598 3492.717,2221.002C3484.874,2208.407 3473.764,2198.425 3459.386,2191.058C3445.008,2183.691 3428.076,2180.007 3408.588,2180.007L3302.002,2180.007L3302.002,2335.788ZM3302.002,2110.851L3397.538,2110.851C3413.935,2110.851 3428.789,2107.761 3442.097,2101.582C3455.406,2095.403 3465.922,2086.67 3473.645,2075.381C3481.369,2064.093 3485.231,2050.725 3485.231,2035.278C3485.231,2014.84 3477.982,1997.907 3463.486,1984.48C3448.989,1971.052 3427.719,1964.339 3399.676,1964.339L3302.002,1964.339L3302.002,2110.851Z" style="fill:white;fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1,0,0,1,28.065753,0)">
+                      <path d="M3643.877,2415.995L3643.877,1884.845L3740.126,1884.845L3740.126,2335.431L3974.331,2335.431L3974.331,2415.995L3643.877,2415.995Z" style="fill:white;fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1,0,0,1,28.065753,0)">
+                      <path d="M4014.984,2415.995L4014.984,1884.845L4360.766,1884.845L4360.766,1965.408L4111.232,1965.408L4111.232,2107.999L4342.229,2107.999L4342.229,2187.493L4111.232,2187.493L4111.232,2335.431L4362.192,2335.431L4362.192,2415.995L4014.984,2415.995Z" style="fill:white;fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1.149964,0,0,1.149964,-664.490216,-362.89963)">
+                      <path d="M4468.436,2419.916C4458.217,2419.916 4449.424,2416.233 4442.057,2408.865C4434.69,2401.498 4431.006,2392.705 4431.006,2382.486C4431.006,2372.267 4434.69,2363.474 4442.057,2356.107C4449.424,2348.74 4458.217,2345.056 4468.436,2345.056C4478.893,2345.056 4487.746,2348.74 4494.994,2356.107C4502.242,2363.474 4505.866,2372.267 4505.866,2382.486C4505.866,2392.705 4502.242,2401.498 4494.994,2408.865C4487.746,2416.233 4478.893,2419.916 4468.436,2419.916Z" style="fill:rgb(89,214,255);fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(1.149964,0,0,1.149964,-76.006375,-813.667173)">
+                      <path d="M4468.436,2419.916C4458.217,2419.916 4449.424,2416.233 4442.057,2408.865C4434.69,2401.498 4431.006,2392.705 4431.006,2382.486C4431.006,2372.267 4434.69,2363.474 4442.057,2356.107C4449.424,2348.74 4458.217,2345.056 4468.436,2345.056C4478.893,2345.056 4487.746,2348.74 4494.994,2356.107C4502.242,2363.474 4505.866,2372.267 4505.866,2382.486C4505.866,2392.705 4502.242,2401.498 4494.994,2408.865C4487.746,2416.233 4478.893,2419.916 4468.436,2419.916Z" style="fill:rgb(89,214,255);fill-rule:nonzero;"/>
+                  </g>
+                  <path d="M4604.625,2415.995L4553.649,2415.995L4747.215,1884.845L4798.905,1884.845L4992.115,2415.995L4941.495,2415.995L4774.664,1947.941L4771.099,1947.941L4604.625,2415.995ZM4641.342,2212.447L4904.778,2212.447L4904.778,2255.937L4641.342,2255.937L4641.342,2212.447Z" style="fill:rgb(89,214,255);fill-rule:nonzero;"/>
+                  <rect x="5039.541" y="2017.454" width="45.985" height="398.541" style="fill:rgb(89,214,255);fill-rule:nonzero;"/>
+              </g>
+              <g transform="matrix(1,0,0,1,-274,-279)">
+                  <g transform="matrix(0.144917,0,0,0.144917,653.475887,362.031373)">
+                      <path d="M822.278,2515.452L822.278,1852.405L1206.106,1852.405L1206.106,1935.821L928.865,1935.821L928.865,2432.036L999.091,2432.036L999.091,2515.452L822.278,2515.452Z" style="fill:rgb(89,214,255);fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(0.144917,0,0,0.144917,637.501317,345.397004)">
+                      <path d="M1278.925,2422.768C1261.339,2422.768 1246.486,2416.827 1234.365,2404.944C1222.245,2393.062 1216.185,2378.327 1216.185,2360.741C1216.185,2343.155 1222.245,2328.42 1234.365,2316.538C1246.486,2304.655 1261.339,2298.714 1278.925,2298.714C1296.511,2298.714 1311.364,2304.655 1323.485,2316.538C1335.605,2328.42 1341.665,2343.155 1341.665,2360.741C1341.665,2378.327 1335.605,2393.062 1323.485,2404.944C1311.364,2416.827 1296.511,2422.768 1278.925,2422.768Z" style="fill:rgb(89,214,255);fill-rule:nonzero;"/>
+                  </g>
+                  <g transform="matrix(0.144917,0,0,0.144917,638.881936,362.031373)">
+                      <path d="M1206.658,2515.452L1206.658,2432.036L1483.543,2432.036L1483.543,1935.821L1413.673,1935.821L1413.673,1852.405L1590.129,1852.405L1590.129,2515.452L1206.658,2515.452Z" style="fill:rgb(89,214,255);fill-rule:nonzero;"/>
+                  </g>
+              </g>
+          </g>
+      </svg>
+    </div>
+    <h1>Harmonic Tension Engine</h1>
+    <p class="sub">Single-file browser app with per-pair amplitude modulation (direct, unslewed), hall-ish reverb, presets, and optional MIDI input.</p>
+  </div>
+
+  <div class="panel">
+    <div class="panelTopBar">
+      <div>
+        <div class="small">Global controls</div>
+      </div>
+      <div class="right">
+        <button id="startBtn">Start Audio</button>
+        <button id="stopBtn" class="secondary">Stop Audio</button>
+        <span class="status" id="audioStatus">Audio not started</span>
+      </div>
+    </div>
+
+    <div class="topgrid">
+      <div class="control">
+        <label>Global beat amount (cents detune ±)</label>
+        <input id="beatAmount" type="range" min="1" max="30" step="0.1" value="4" />
+        <div class="value" id="beatAmountVal"></div>
+      </div>
+
+      <div class="control">
+        <label>Scale</label>
+        <select id="scaleSelect"></select>
+        <div class="value" id="scaleInfo"></div>
+      </div>
+
+      <div class="control">
+        <label>Key</label>
+        <select id="keySelect"></select>
+        <div class="value" id="keyInfo"></div>
+      </div>
+
+      <div class="control">
+        <label>Base note (leftmost center note)</label>
+        <input id="baseMidi" type="range" min="24" max="72" step="1" value="40" />
+        <div class="value" id="baseMidiVal"></div>
+      </div>
+
+      <div class="control">
+        <label>Spread (semitones left to right target)</label>
+        <input id="spreadSemi" type="range" min="0" max="48" step="1" value="24" />
+        <div class="value" id="spreadSemiVal"></div>
+      </div>
+
+      <div class="control">
+        <label>Master volume</label>
+        <input id="masterVol" type="range" min="0" max="1" step="0.001" value="0.22" />
+        <div class="value" id="masterVolVal"></div>
+      </div>
+
+      <div class="control">
+        <label>Stereo width</label>
+        <input id="stereoWidth" type="range" min="0" max="1" step="0.01" value="0.75" />
+        <div class="value" id="stereoWidthVal"></div>
+      </div>
+
+      <div class="control">
+        <label>Reverb dry/wet</label>
+        <input id="reverbWet" type="range" min="0" max="1" step="0.001" value="0.18" />
+        <div class="value" id="reverbWetVal"></div>
+      </div>
+
+      <div class="control">
+        <label>Reverb size</label>
+        <input id="reverbSize" type="range" min="0.8" max="5.0" step="0.05" value="2.7" />
+        <div class="value" id="reverbSizeVal"></div>
+      </div>
+
+      <div class="control">
+        <label>Reverb decay</label>
+        <input id="reverbDecay" type="range" min="1.0" max="4.0" step="0.05" value="2.2" />
+        <div class="value" id="reverbDecayVal"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+      <div class="row">
+        <button id="randomizeBtn" class="secondary">Randomize amplitudes</button>
+        <button id="zeroBtn" class="secondary">Zero amplitudes</button>
+        <div class="row" style="margin-left:8px;">
+          <label for="randomizeSlew" style="font-size:12px;color:var(--muted);">Slew</label>
+          <input id="randomizeSlew" type="range" min="0.05" max="5" step="0.01" value="0.6" style="width:180px;" />
+          <span id="randomizeSlewVal" style="font-size:12px;min-width:56px;"></span>
+        </div>
+      </div>
+      <div class="row">
+        <span class="tag" id="beatClassTag">subtle beating</span>
+        <span class="tag" id="clippingTag">Headroom OK</span>
+      </div>
+    </div>
+    <div class="slidersWrap" id="slidersWrap"></div>
+  </div>
+
+  <div class="panel">
+    <div class="topgrid">
+      <div class="control">
+        <label>Preset name</label>
+        <input id="presetName" type="text" placeholder="My drifting cathedral thing" />
+        <div class="small">Stored in browser localStorage.</div>
+      </div>
+
+      <div class="control">
+        <label>Save / Load</label>
+        <div class="row">
+          <button id="savePresetBtn">Save</button>
+          <button id="loadSelectedPresetBtn" class="secondary">Load</button>
+          <button id="deleteSelectedPresetBtn" class="secondary">Delete</button>
+        </div>
+      </div>
+
+      <div class="control">
+        <label>Import / Export JSON</label>
+        <div class="row">
+          <button id="exportPresetBtn" class="secondary">Export</button>
+          <button id="importPresetBtn" class="secondary">Import</button>
+        </div>
+        <input id="importFileInput" type="file" accept=".json,application/json" style="display:none;" />
+      </div>
+
+      <div class="control" style="grid-column: span 2;">
+        <label>Presets</label>
+        <div class="presetList" id="presetList"></div>
+        <div class="small" id="presetStatus">No preset selected</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="small" style="margin-bottom:8px;">MIDI settings (receive only)</div>
+    <div class="midiGrid">
+      <div class="control">
+        <label>MIDI Input</label>
+        <div class="row">
+          <button id="midiEnableBtn" class="secondary">Enable MIDI</button>
+          <select id="midiInputSelect"></select>
+        </div>
+        <div class="small" id="midiStatus">MIDI not enabled</div>
+      </div>
+
+      <div class="control">
+        <label>Base note from MIDI note input</label>
+        <div class="row">
+          <input id="midiNoteToBase" type="checkbox" checked />
+          <span class="small">Note on sets base note</span>
+        </div>
+        <div class="small">Clamped to app base-note range</div>
+      </div>
+
+      <div class="control">
+        <label>Amplitude CC start</label>
+        <input id="midiCcStart" type="range" min="0" max="119" step="1" value="70" />
+        <div class="value" id="midiCcStartVal">CC70-CC77</div>
+      </div>
+
+      <div class="control" style="grid-column: span 2;">
+        <label>MIDI mapping</label>
+        <div class="small">Note On → base note (optional). CCs starting at selected CC control amplitude sliders 1-8. Example: CC70..77.</div>
+        <div class="small" id="midiLastMsg">Last MIDI: none</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel footerNote">
+    Pair level sliders are capped internally at <strong>50% DSP gain</strong> while the UI still shows 0–100%. Presets are stored per browser and site origin. iPad support for localStorage is usually fine unless private browsing or data clearing gets in the way.
+  </div>
+</div>
+
+<script>
+(() => {
+  const NUM_PAIRS = 8, LEVEL_DSP_MAX = 0.5, PRESET_KEY = 'detunedSinePairMixerPresets_v1';
+  const noteNames = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const scales = {
+    major:[0,2,4,5,7,9,11], naturalMinor:[0,2,3,5,7,8,10], harmonicMinor:[0,2,3,5,7,8,11],
+    melodicMinor:[0,2,3,5,7,9,11], pentMajor:[0,2,4,7,9], pentMinor:[0,3,5,7,10],
+    dorian:[0,2,3,5,7,9,10], mixolydian:[0,2,4,5,7,9,10], lydian:[0,2,4,6,7,9,11],
+    phrygian:[0,1,3,5,7,8,10], locrian:[0,1,3,5,6,8,10], chromatic:[0,1,2,3,4,5,6,7,8,9,10,11]
+  };
+  const scaleLabels = {
+    major:'Major', naturalMinor:'Natural Minor', harmonicMinor:'Harmonic Minor', melodicMinor:'Melodic Minor',
+    pentMajor:'Pentatonic Major', pentMinor:'Pentatonic Minor', dorian:'Dorian', mixolydian:'Mixolydian',
+    lydian:'Lydian', phrygian:'Phrygian', locrian:'Locrian', chromatic:'Chromatic'
+  };
+  const q = s => document.querySelector(s);
+  const els = {};
+  const state = {
+    audioCtx:null, started:false,
+    pairOscs:[], pairBaseGains:[], pairLfoVcas:[], pairLfoDepthGains:[], pairLfos:[], pairPans:[],
+    sliderValues:Array(NUM_PAIRS).fill(0), lfoAmountValues:Array(NUM_PAIRS).fill(0), lfoRateValues:Array(NUM_PAIRS).fill(0.2),
+    preFxGain:null, dryGain:null, wetGain:null, outputGain:null, convolver:null,
+    presets:[], selectedPresetId:null,
+    midiAccess:null, midiInputs:[], midiInput:null
+  };
+
+  function assignEls() {
+    ['startBtn','stopBtn','audioStatus','beatAmount','beatAmountVal','beatClassTag','clippingTag','scaleSelect','scaleInfo','keySelect','keyInfo',
+     'baseMidi','baseMidiVal','spreadSemi','spreadSemiVal','masterVol','masterVolVal','stereoWidth','stereoWidthVal','reverbWet','reverbWetVal',
+     'reverbSize','reverbSizeVal','reverbDecay','reverbDecayVal','randomizeSlew','randomizeSlewVal','randomizeBtn','zeroBtn','slidersWrap',
+     'midiEnableBtn','midiInputSelect','midiStatus','midiNoteToBase','midiCcStart','midiCcStartVal','midiLastMsg',
+     'presetName','savePresetBtn','loadSelectedPresetBtn','deleteSelectedPresetBtn','exportPresetBtn','importPresetBtn','importFileInput','presetList','presetStatus'
+    ].forEach(id => els[id] = q('#'+id));
+  }
+
+  const midiToFreq = m => 440 * Math.pow(2,(m-69)/12);
+  const centsToRatio = c => Math.pow(2,c/1200);
+  const uiToDspGain = ui => Math.max(0,Math.min(1,ui)) * LEVEL_DSP_MAX;
+  const beatClassLabel = c => c<=5?'subtle beating':c<=15?'obvious beating':'chorus-ish weirdness';
+  function midiToName(m){ const r=Math.round(m), n=((r%12)+12)%12, oct=Math.floor(r/12)-1; return `${noteNames[n]}${oct}`; }
+
+  function nearestQuantizedMidi(targetMidi, keyRoot, scaleIntervals) {
+    let best = null, bestDist = Infinity;
+    for (let oct=-2; oct<=12; oct++) for (const interval of scaleIntervals) {
+      const c = oct*12 + keyRoot + interval, d = Math.abs(c-targetMidi);
+      if (d < bestDist || (d===bestDist && (best===null || c<best))) { bestDist = d; best = c; }
+    }
+    return Math.max(12, Math.min(108, best));
+  }
+  function calcPairCentersMidi() {
+    const base = +els.baseMidi.value, spread = +els.spreadSemi.value, keyRoot = +els.keySelect.value, scale = scales[els.scaleSelect.value];
+    return Array.from({length:NUM_PAIRS}, (_,i) => nearestQuantizedMidi(base + spread*(NUM_PAIRS===1?0:i/(NUM_PAIRS-1)), keyRoot, scale));
+  }
+
+  function updateReadouts() {
+    const beat = +els.beatAmount.value, base = +els.baseMidi.value, spread = +els.spreadSemi.value;
+    els.beatAmountVal.textContent = `±${beat.toFixed(1)} cents (${beatClassLabel(beat)})`;
+    els.beatClassTag.textContent = beatClassLabel(beat);
+    els.baseMidiVal.textContent = `${midiToName(base)} (MIDI ${base})`;
+    els.spreadSemiVal.textContent = `${spread} st (right target ≈ ${midiToName(base+spread)})`;
+    els.scaleInfo.textContent = scaleLabels[els.scaleSelect.value];
+    els.keyInfo.textContent = noteNames[+els.keySelect.value];
+    els.masterVolVal.textContent = `${Math.round(+els.masterVol.value*100)}%`;
+    els.stereoWidthVal.textContent = `${Math.round(+els.stereoWidth.value*100)}%`;
+    els.reverbWetVal.textContent = `${Math.round(+els.reverbWet.value*100)}% wet`;
+    els.reverbSizeVal.textContent = `${(+els.reverbSize.value).toFixed(2)} s`;
+    els.reverbDecayVal.textContent = (+els.reverbDecay.value).toFixed(2);
+    const slew = +els.randomizeSlew.value;
+    els.randomizeSlewVal.textContent = slew < 1 ? `${Math.round(slew*1000)}ms` : `${slew.toFixed(2)}s`;
+    const ccStart = +els.midiCcStart.value;
+    els.midiCcStartVal.textContent = `CC${ccStart}-CC${ccStart+NUM_PAIRS-1}`;
+
+    const rough = state.sliderValues.reduce((a,b)=>a+uiToDspGain(b),0) * (+els.masterVol.value) * (1 + (+els.reverbWet.value)*0.6) * 0.7;
+    els.clippingTag.textContent = rough > 1 ? 'Possible clipping' : 'Headroom OK';
+    els.clippingTag.style.color = rough > 1 ? '#ffd479' : '#a5afbd';
+  }
+
+  function buildSliderUI() {
+    els.slidersWrap.innerHTML = '';
+    for (let i=0;i<NUM_PAIRS;i++) {
+      const card = document.createElement('div');
+      card.className = 'pairCard';
+      card.innerHTML = `
+        <div class="pairTitle">Pair ${i+1}</div>
+        <div class="noteLabel" id="noteLabel-${i}">-</div>
+        <div class="freqLabel" id="freqLabel-${i}">-</div>
+        <input class="vslider" id="pairGain-${i}" type="range" min="0" max="1" step="0.001" value="${state.sliderValues[i]}" />
+        <div class="gainVal" id="gainVal-${i}">0%</div>
+        <div class="mini">
+          <div class="miniLbl">Amplitude modulation</div>
+          <input id="pairLfoAmt-${i}" type="range" min="0" max="1" step="0.001" value="${state.lfoAmountValues[i]}" />
+          <div class="miniVal" id="pairLfoAmtVal-${i}">0%</div>
+        </div>
+        <div class="mini">
+          <div class="miniLbl">AM rate</div>
+          <input id="pairLfoRate-${i}" type="range" min="0.01" max="2" step="0.01" value="${state.lfoRateValues[i]}" />
+          <div class="miniVal" id="pairLfoRateVal-${i}">0.20 Hz</div>
+        </div>
+        <div class="mini">
+          <div class="miniLbl">Note offset</div>
+          <input id="pairFine-${i}" type="range" min="-12" max="12" step="1" value="0" />
+          <div class="miniVal" id="pairFineVal-${i}">0 st</div>
+        </div>`;
+      els.slidersWrap.appendChild(card);
+    }
+    for (let i=0;i<NUM_PAIRS;i++) {
+      q(`#pairGain-${i}`).addEventListener('input', () => {
+        state.sliderValues[i] = +q(`#pairGain-${i}`).value;
+        q(`#gainVal-${i}`).textContent = `${Math.round(state.sliderValues[i]*100)}%`;
+        applyPairLevels();
+        updateReadouts();
+      });
+      q(`#pairLfoAmt-${i}`).addEventListener('input', () => {
+        state.lfoAmountValues[i] = +q(`#pairLfoAmt-${i}`).value;
+        q(`#pairLfoAmtVal-${i}`).textContent = `${Math.round(state.lfoAmountValues[i]*100)}%`;
+        applyLfoSettings(i);
+      });
+      q(`#pairLfoRate-${i}`).addEventListener('input', () => {
+        state.lfoRateValues[i] = +q(`#pairLfoRate-${i}`).value;
+        q(`#pairLfoRateVal-${i}`).textContent = `${state.lfoRateValues[i].toFixed(2)} Hz`;
+        applyLfoSettings(i);
+      });
+      q(`#pairFine-${i}`).addEventListener('input', () => {
+        q(`#pairFineVal-${i}`).textContent = `${+q(`#pairFine-${i}`).value} st`;
+        refreshFrequenciesAndLabels();
+      });
+
+      q(`#gainVal-${i}`).textContent = `${Math.round(state.sliderValues[i]*100)}%`;
+      q(`#pairLfoAmtVal-${i}`).textContent = `${Math.round(state.lfoAmountValues[i]*100)}%`;
+      q(`#pairLfoRateVal-${i}`).textContent = `${state.lfoRateValues[i].toFixed(2)} Hz`;
+    }
+  }
+
+  const getPairFineOffsets = () => Array.from({length:NUM_PAIRS}, (_,i)=> +q(`#pairFine-${i}`).value || 0);
+
+  function refreshFrequenciesAndLabels() {
+    const centers = calcPairCentersMidi(), fines = getPairFineOffsets(), ratio = centsToRatio(+els.beatAmount.value);
+    for (let i=0;i<NUM_PAIRS;i++) {
+      const centerMidi = centers[i] + fines[i], centerHz = midiToFreq(centerMidi), fLo = centerHz/ratio, fHi = centerHz*ratio;
+      q(`#noteLabel-${i}`).textContent = midiToName(centerMidi);
+      q(`#freqLabel-${i}`).innerHTML = `${centerHz.toFixed(2)} Hz center<br>${fLo.toFixed(2)} / ${fHi.toFixed(2)} Hz`;
+      if (state.started && state.pairOscs[i]) {
+        const t = state.audioCtx.currentTime;
+        state.pairOscs[i].oscA.frequency.setTargetAtTime(fLo, t, 0.01);
+        state.pairOscs[i].oscB.frequency.setTargetAtTime(fHi, t, 0.01);
+      }
+    }
+    applyStereoPans();
+    updateReadouts();
+  }
+
+  function applyPairLevels(timeConstant = 0.015) {
+    if (!state.started) return;
+    const t = state.audioCtx.currentTime;
+    for (let i=0;i<NUM_PAIRS;i++) {
+      const g = state.pairBaseGains[i].gain;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(uiToDspGain(state.sliderValues[i]), t, timeConstant);
+    }
+  }
+
+  // Explicit slew for randomize/zero. User was right, the old behavior got mushy/inaudible.
+  function applyPairLevelsWithSlew(seconds) {
+    if (!state.started) return;
+    const t = state.audioCtx.currentTime;
+    const end = t + Math.max(0.05, seconds);
+    for (let i=0;i<NUM_PAIRS;i++) {
+      const g = state.pairBaseGains[i].gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(uiToDspGain(state.sliderValues[i]), end);
+    }
+  }
+
+  function applyLfoSettings(i) {
+    if (!state.started) return;
+    // IMPORTANT: AM is intentionally NOT slewed. Randomize/Zero slew should only affect the pair level sliders.
+    const t = state.audioCtx.currentTime;
+    const a = state.lfoAmountValues[i];
+
+    // output gain = (1 - a/2) + (a/2) * sin()
+    // range: [1-a, 1]  -> a=1 gives full tremolo to silence at troughs
+    const vcaGain = state.pairLfoVcas[i].gain;
+    const depthGain = state.pairLfoDepthGains[i].gain;
+
+    vcaGain.cancelScheduledValues(t);
+    depthGain.cancelScheduledValues(t);
+
+    vcaGain.setValueAtTime(1 - a/2, t);
+    depthGain.setValueAtTime(a/2, t);
+
+    // AM rate also updates directly (no slew)
+    state.pairLfos[i].frequency.cancelScheduledValues(t);
+    state.pairLfos[i].frequency.setValueAtTime(state.lfoRateValues[i], t);
+  }
+  const applyAllLfoSettings = () => { for (let i=0;i<NUM_PAIRS;i++) applyLfoSettings(i); };
+
+  function applyStereoPans() {
+    if (!state.started) return;
+    const t = state.audioCtx.currentTime, width = +els.stereoWidth.value;
+    for (let i=0;i<NUM_PAIRS;i++) {
+      const pos = NUM_PAIRS===1 ? 0 : (-1 + 2*(i/(NUM_PAIRS-1)));
+      state.pairPans[i].pan.setTargetAtTime(pos * width, t, 0.02);
+    }
+  }
+  function applyMaster() { if (state.started) state.outputGain.gain.setTargetAtTime(+els.masterVol.value, state.audioCtx.currentTime, 0.03); updateReadouts(); }
+
+  function makeHallImpulse(ctx, seconds=2.7, decay=2.2) {
+    const sr = ctx.sampleRate, len = Math.max(1, Math.floor(sr * seconds)), impulse = ctx.createBuffer(2, len, sr);
+    for (let ch=0; ch<2; ch++) {
+      const d = impulse.getChannelData(ch); let lp = 0;
+      for (let i=0;i<len;i++) {
+        const t = i/len, env = Math.pow(1-t, decay), n = Math.random()*2-1;
+        lp = lp * 0.82 + n * 0.18;
+        const early = (i < sr*0.06) ? (Math.random()*2 - 1) * (1 - i/(sr*0.06)) * 0.45 : 0;
+        d[i] = (lp * 0.75 + early) * env;
+      }
+    }
+    return impulse;
+  }
+  function rebuildReverbImpulse() {
+    if (!state.started || !state.audioCtx || !state.convolver) return;
+    state.convolver.buffer = makeHallImpulse(state.audioCtx, +els.reverbSize.value, +els.reverbDecay.value);
+  }
+  function applyReverbMix() {
+    if (!state.started) return;
+    const t = state.audioCtx.currentTime, wet = +els.reverbWet.value, dry = 1 - wet;
+    state.dryGain.gain.setTargetAtTime(dry, t, 0.03);
+    state.wetGain.gain.setTargetAtTime(wet, t, 0.03);
+    updateReadouts();
+  }
+
+  async function startAudio() {
+    if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = state.audioCtx;
+    if (ctx.state === 'suspended') await ctx.resume();
+    if (state.started) { els.audioStatus.textContent = `Audio running (${ctx.sampleRate} Hz)`; return; }
+
+    state.preFxGain = ctx.createGain();
+    state.dryGain = ctx.createGain();
+    state.wetGain = ctx.createGain();
+    state.convolver = ctx.createConvolver();
+    state.convolver.buffer = makeHallImpulse(ctx, +els.reverbSize.value, +els.reverbDecay.value);
+    state.outputGain = ctx.createGain();
+    state.outputGain.gain.value = +els.masterVol.value;
+
+    state.preFxGain.connect(state.dryGain); state.dryGain.connect(state.outputGain);
+    state.preFxGain.connect(state.convolver); state.convolver.connect(state.wetGain); state.wetGain.connect(state.outputGain);
+    state.outputGain.connect(ctx.destination);
+
+    state.pairOscs=[]; state.pairBaseGains=[]; state.pairLfoVcas=[]; state.pairLfoDepthGains=[]; state.pairLfos=[]; state.pairPans=[];
+
+    for (let i=0;i<NUM_PAIRS;i++) {
+      const pairSumGain = ctx.createGain(), lfoVca = ctx.createGain(), pairPan = ctx.createStereoPanner();
+      pairSumGain.gain.value = uiToDspGain(state.sliderValues[i]);
+      lfoVca.gain.value = 1;
+      pairSumGain.connect(lfoVca); lfoVca.connect(pairPan); pairPan.connect(state.preFxGain);
+
+      const oscA = ctx.createOscillator(), oscB = ctx.createOscillator();
+      oscA.type = 'sine'; oscB.type = 'sine';
+      oscA.connect(pairSumGain); oscB.connect(pairSumGain);
+
+      const lfo = ctx.createOscillator(), lfoDepth = ctx.createGain();
+      lfo.type = 'sine'; lfo.frequency.value = state.lfoRateValues[i];
+      lfoDepth.gain.value = 0;
+      lfo.connect(lfoDepth); lfoDepth.connect(lfoVca.gain);
+
+      const now = ctx.currentTime;
+      oscA.frequency.value = 220; oscB.frequency.value = 220;
+      lfo.start(now + Math.random()*0.01);
+      oscA.start(now + Math.random()*0.01);
+      oscB.start(now + Math.random()*0.01);
+
+      state.pairOscs.push({oscA, oscB});
+      state.pairBaseGains.push(pairSumGain);
+      state.pairLfoVcas.push(lfoVca);
+      state.pairLfoDepthGains.push(lfoDepth);
+      state.pairLfos.push(lfo);
+      state.pairPans.push(pairPan);
+    }
+
+    state.started = true;
+    applyStereoPans(); refreshFrequenciesAndLabels(); applyPairLevels(); applyAllLfoSettings(); applyReverbMix(); applyMaster();
+    els.audioStatus.textContent = `Audio running (${ctx.sampleRate} Hz)`;
+  }
+
+  async function stopAudio() {
+    if (!state.audioCtx) return;
+    if (!state.started) {
+      if (state.audioCtx.state !== 'closed') { await state.audioCtx.suspend(); els.audioStatus.textContent = 'Audio suspended'; }
+      return;
+    }
+    try { state.outputGain.gain.setTargetAtTime(0, state.audioCtx.currentTime, 0.03); } catch {}
+    setTimeout(() => {
+      try { for (let i=0;i<NUM_PAIRS;i++) { state.pairOscs[i]?.oscA.stop(); state.pairOscs[i]?.oscB.stop(); state.pairLfos[i]?.stop(); } } catch {}
+      try { state.outputGain?.disconnect(); state.preFxGain?.disconnect(); state.convolver?.disconnect(); state.dryGain?.disconnect(); state.wetGain?.disconnect(); } catch {}
+      state.pairOscs=[]; state.pairBaseGains=[]; state.pairLfoVcas=[]; state.pairLfoDepthGains=[]; state.pairLfos=[]; state.pairPans=[];
+      state.preFxGain=state.dryGain=state.wetGain=state.outputGain=state.convolver=null;
+      state.started = false;
+      els.audioStatus.textContent = 'Audio stopped (press Start Audio)';
+    }, 150);
+  }
+
+  function randomizeSliders() {
+    for (let i=0;i<NUM_PAIRS;i++) {
+      state.sliderValues[i] = +Math.pow(Math.random(), 1.7).toFixed(3);
+      q(`#pairGain-${i}`).value = state.sliderValues[i];
+      q(`#gainVal-${i}`).textContent = `${Math.round(state.sliderValues[i]*100)}%`;
+    }
+    if (state.started) applyPairLevelsWithSlew(+els.randomizeSlew.value);
+    updateReadouts();
+  }
+  function zeroSliders() {
+    for (let i=0;i<NUM_PAIRS;i++) {
+      state.sliderValues[i] = 0;
+      q(`#pairGain-${i}`).value = 0;
+      q(`#gainVal-${i}`).textContent = '0%';
+    }
+    if (state.started) applyPairLevelsWithSlew(+els.randomizeSlew.value);
+    updateReadouts();
+  }
+
+  // ---- Presets ----
+  const getFineOffsets = () => Array.from({length:NUM_PAIRS}, (_,i)=> +q(`#pairFine-${i}`).value || 0);
+  function getCurrentConfig() {
+    return {
+      version:1,
+      global:{
+        beatAmount:+els.beatAmount.value, scale:els.scaleSelect.value, key:+els.keySelect.value,
+        baseMidi:+els.baseMidi.value, spreadSemi:+els.spreadSemi.value, masterVol:+els.masterVol.value,
+        stereoWidth:+els.stereoWidth.value, reverbWet:+els.reverbWet.value, reverbSize:+els.reverbSize.value,
+        reverbDecay:+els.reverbDecay.value, randomizeSlew:+els.randomizeSlew.value
+      },
+      pairs:{ amplitudes:[...state.sliderValues], amAmount:[...state.lfoAmountValues], amRate:[...state.lfoRateValues], noteOffsets:getFineOffsets() },
+      midi:{ noteToBase:!!els.midiNoteToBase.checked, ccStart:+els.midiCcStart.value }
+    };
+  }
+  function applyConfig(cfg) {
+    if (!cfg || !cfg.global || !cfg.pairs) return;
+    const g = cfg.global, p = cfg.pairs;
+    if (g.beatAmount!=null) els.beatAmount.value = g.beatAmount;
+    if (g.scale && scales[g.scale]) els.scaleSelect.value = g.scale;
+    if (g.key!=null) els.keySelect.value = g.key;
+    if (g.baseMidi!=null) els.baseMidi.value = g.baseMidi;
+    if (g.spreadSemi!=null) els.spreadSemi.value = g.spreadSemi;
+    if (g.masterVol!=null) els.masterVol.value = g.masterVol;
+    if (g.stereoWidth!=null) els.stereoWidth.value = g.stereoWidth;
+    if (g.reverbWet!=null) els.reverbWet.value = g.reverbWet;
+    if (g.reverbSize!=null) els.reverbSize.value = g.reverbSize;
+    if (g.reverbDecay!=null) els.reverbDecay.value = g.reverbDecay;
+    if (g.randomizeSlew!=null) els.randomizeSlew.value = g.randomizeSlew;
+
+    (p.amplitudes||[]).slice(0,NUM_PAIRS).forEach((v,i)=>{ state.sliderValues[i]=Math.max(0,Math.min(1,+v)); q(`#pairGain-${i}`).value=state.sliderValues[i]; q(`#gainVal-${i}`).textContent=`${Math.round(state.sliderValues[i]*100)}%`; });
+    (p.amAmount||[]).slice(0,NUM_PAIRS).forEach((v,i)=>{ state.lfoAmountValues[i]=Math.max(0,Math.min(1,+v)); q(`#pairLfoAmt-${i}`).value=state.lfoAmountValues[i]; q(`#pairLfoAmtVal-${i}`).textContent=`${Math.round(state.lfoAmountValues[i]*100)}%`; });
+    (p.amRate||[]).slice(0,NUM_PAIRS).forEach((v,i)=>{ state.lfoRateValues[i]=Math.max(0.01,Math.min(2,+v)); q(`#pairLfoRate-${i}`).value=state.lfoRateValues[i]; q(`#pairLfoRateVal-${i}`).textContent=`${state.lfoRateValues[i].toFixed(2)} Hz`; });
+    (p.noteOffsets||[]).slice(0,NUM_PAIRS).forEach((v,i)=>{ const n=Math.max(-12,Math.min(12,+v)); q(`#pairFine-${i}`).value=n; q(`#pairFineVal-${i}`).textContent=`${n} st`; });
+
+    if (cfg.midi) {
+      if (typeof cfg.midi.noteToBase === 'boolean') els.midiNoteToBase.checked = cfg.midi.noteToBase;
+      if (cfg.midi.ccStart!=null) els.midiCcStart.value = Math.max(0, Math.min(119, +cfg.midi.ccStart));
+    }
+
+    refreshFrequenciesAndLabels(); applyPairLevels(); applyAllLfoSettings(); rebuildReverbImpulse(); applyReverbMix(); applyMaster(); updateReadouts();
+  }
+  function savePresetsToStorage(){ localStorage.setItem(PRESET_KEY, JSON.stringify(state.presets)); }
+  function loadPresetsFromStorage() {
+    try { const raw = localStorage.getItem(PRESET_KEY); state.presets = raw ? JSON.parse(raw) : []; if (!Array.isArray(state.presets)) state.presets=[]; }
+    catch { state.presets=[]; els.presetStatus.textContent='Preset storage read failed'; }
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function cryptoRandomId(){ if (window.crypto && crypto.getRandomValues){ const a=new Uint32Array(2); crypto.getRandomValues(a); return Array.from(a).map(x=>x.toString(16)).join(''); } return Math.random().toString(16).slice(2)+Date.now().toString(16); }
+
+  function renderPresetList() {
+    els.presetList.innerHTML = '';
+    if (!state.presets.length) { els.presetList.innerHTML = '<div class="small">No presets saved yet.</div>'; return; }
+    state.presets.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'presetItem';
+      row.style.background = p.id===state.selectedPresetId ? '#1a2030' : 'transparent';
+      row.innerHTML = `<div class="presetName">${esc(p.name)}</div><div class="small">${new Date(p.updatedAt).toLocaleString()}</div>`;
+      row.onclick = () => { state.selectedPresetId = p.id; els.presetStatus.textContent=`Selected: ${p.name}`; renderPresetList(); };
+      row.ondblclick = () => { state.selectedPresetId = p.id; loadSelectedPreset(); };
+      els.presetList.appendChild(row);
+    });
+  }
+  function savePreset() {
+    const name = (els.presetName.value||'').trim() || `Preset ${new Date().toLocaleTimeString()}`;
+    const cfg = getCurrentConfig();
+    const existing = state.presets.find(p=>p.name===name);
+    const now = Date.now();
+    if (existing) { existing.config = cfg; existing.updatedAt = now; state.selectedPresetId = existing.id; els.presetStatus.textContent=`Updated preset: ${name}`; }
+    else { const item = {id:cryptoRandomId(), name, updatedAt:now, config:cfg}; state.presets.unshift(item); state.selectedPresetId=item.id; els.presetStatus.textContent=`Saved preset: ${name}`; }
+    savePresetsToStorage(); renderPresetList();
+  }
+  function loadSelectedPreset() {
+    const p = state.presets.find(x=>x.id===state.selectedPresetId);
+    if (!p) { els.presetStatus.textContent='No preset selected'; return; }
+    applyConfig(p.config); els.presetStatus.textContent=`Loaded preset: ${p.name}`; els.presetName.value=p.name;
+  }
+  function deleteSelectedPreset() {
+    const idx = state.presets.findIndex(x=>x.id===state.selectedPresetId);
+    if (idx<0) { els.presetStatus.textContent='No preset selected'; return; }
+    const name = state.presets[idx].name; state.presets.splice(idx,1); state.selectedPresetId = state.presets[0]?.id || null;
+    savePresetsToStorage(); renderPresetList(); els.presetStatus.textContent=`Deleted preset: ${name}`;
+  }
+  function exportSelectedPreset() {
+    const p = state.presets.find(x=>x.id===state.selectedPresetId) || {id:null,name:(els.presetName.value||'Exported preset'),updatedAt:Date.now(),config:getCurrentConfig()};
+    const blob = new Blob([JSON.stringify(p,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = (p.name||'preset').replace(/[^\w\- ]+/g,'_') + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),500);
+    els.presetStatus.textContent='Exported preset JSON';
+  }
+  function importPresetFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const obj = JSON.parse(String(reader.result||''));
+        const config = obj.config || obj;
+        const name = (obj.name || file.name.replace(/\.json$/i,'') || 'Imported preset').trim();
+        const item = {id:cryptoRandomId(), name, updatedAt:Date.now(), config};
+        state.presets.unshift(item); state.selectedPresetId = item.id;
+        savePresetsToStorage(); renderPresetList(); applyConfig(config);
+        els.presetStatus.textContent = `Imported preset: ${name}`;
+      } catch { els.presetStatus.textContent='Import failed: invalid JSON'; }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---- MIDI ----
+  async function enableMidi() {
+    if (!navigator.requestMIDIAccess) { els.midiStatus.textContent='Web MIDI not supported in this browser'; return; }
+    try {
+      state.midiAccess = await navigator.requestMIDIAccess({sysex:false});
+      state.midiAccess.onstatechange = refreshMidiInputs;
+      refreshMidiInputs();
+      els.midiStatus.textContent = 'MIDI enabled';
+    } catch { els.midiStatus.textContent='MIDI access denied or unavailable'; }
+  }
+  function bindMidiInput(input) {
+    if (state.midiInput && state.midiInput !== input) state.midiInput.onmidimessage = null;
+    state.midiInput = input;
+    if (state.midiInput) state.midiInput.onmidimessage = onMidiMessage;
+  }
+  function refreshMidiInputs() {
+    if (!state.midiAccess) return;
+    state.midiInputs = Array.from(state.midiAccess.inputs.values());
+    const selectedId = els.midiInputSelect.value;
+    els.midiInputSelect.innerHTML = '';
+    if (!state.midiInputs.length) { els.midiInputSelect.innerHTML = '<option value="">No MIDI inputs found</option>'; bindMidiInput(null); return; }
+    state.midiInputs.forEach(inp => {
+      const opt=document.createElement('option'); opt.value=inp.id; opt.textContent=inp.name || `MIDI Input ${inp.id}`;
+      if (inp.id===selectedId) opt.selected=true; els.midiInputSelect.appendChild(opt);
+    });
+    const chosen = state.midiInputs.find(i=>i.id===els.midiInputSelect.value) || state.midiInputs[0];
+    els.midiInputSelect.value = chosen.id; bindMidiInput(chosen);
+    els.midiStatus.textContent = `MIDI enabled (${state.midiInputs.length} input${state.midiInputs.length>1?'s':''})`;
+  }
+  function onMidiMessage(ev) {
+    const data = ev.data; if (!data || data.length<2) return;
+    const status=data[0], d1=data[1], d2=data[2]??0, type=status & 0xF0, ch=(status & 0x0F)+1;
+    els.midiLastMsg.textContent = `Last MIDI: status ${status} ch${ch} d1=${d1} d2=${d2}`;
+
+    if (els.midiNoteToBase.checked && type===0x90 && d2>0) {
+      const min=+els.baseMidi.min, max=+els.baseMidi.max;
+      els.baseMidi.value = Math.max(min, Math.min(max, d1));
+      refreshFrequenciesAndLabels();
+      return;
+    }
+    if (type===0xB0) {
+      const idx = d1 - (+els.midiCcStart.value);
+      if (idx>=0 && idx<NUM_PAIRS) {
+        const v = d2/127;
+        state.sliderValues[idx] = v;
+        q(`#pairGain-${idx}`).value = v;
+        q(`#gainVal-${idx}`).textContent = `${Math.round(v*100)}%`;
+        applyPairLevels();
+        updateReadouts();
+      }
+    }
+  }
+
+  function populateSelects() {
+    Object.keys(scales).forEach(k => {
+      const o=document.createElement('option'); o.value=k; o.textContent=scaleLabels[k]; if (k==='naturalMinor') o.selected=true; els.scaleSelect.appendChild(o);
+    });
+    noteNames.forEach((n,i) => {
+      const o=document.createElement('option'); o.value=i; o.textContent=n; if (i===0) o.selected=true; els.keySelect.appendChild(o);
+    });
+    els.midiInputSelect.innerHTML = '<option value="">No input selected</option>';
+  }
+
+  function bindEvents() {
+    els.startBtn.onclick = startAudio;
+    els.stopBtn.onclick = stopAudio;
+
+    [els.beatAmount,els.scaleSelect,els.keySelect,els.baseMidi,els.spreadSemi].forEach(el => {
+      el.addEventListener('input', ()=>{ updateReadouts(); refreshFrequenciesAndLabels(); });
+      el.addEventListener('change', ()=>{ updateReadouts(); refreshFrequenciesAndLabels(); });
+    });
+    els.masterVol.addEventListener('input', ()=>{ updateReadouts(); applyMaster(); });
+    els.stereoWidth.addEventListener('input', ()=>{ updateReadouts(); applyStereoPans(); });
+    els.reverbWet.addEventListener('input', ()=>{ updateReadouts(); applyReverbMix(); });
+    els.reverbSize.addEventListener('input', ()=>{ updateReadouts(); rebuildReverbImpulse(); });
+    els.reverbDecay.addEventListener('input', ()=>{ updateReadouts(); rebuildReverbImpulse(); });
+    els.randomizeSlew.addEventListener('input', updateReadouts);
+    els.midiCcStart.addEventListener('input', updateReadouts);
+
+    els.randomizeBtn.onclick = randomizeSliders;
+    els.zeroBtn.onclick = zeroSliders;
+
+    els.midiEnableBtn.onclick = enableMidi;
+    els.midiInputSelect.addEventListener('change', ()=>bindMidiInput(state.midiInputs.find(i=>i.id===els.midiInputSelect.value) || null));
+
+    els.savePresetBtn.onclick = savePreset;
+    els.loadSelectedPresetBtn.onclick = loadSelectedPreset;
+    els.deleteSelectedPresetBtn.onclick = deleteSelectedPreset;
+    els.exportPresetBtn.onclick = exportSelectedPreset;
+    els.importPresetBtn.onclick = ()=>els.importFileInput.click();
+    els.importFileInput.addEventListener('change', ()=>{ const f=els.importFileInput.files?.[0]; if (f) importPresetFile(f); els.importFileInput.value=''; });
+  }
+
+  function initDefaults() {
+    const defaults=[0.58,0.42,0.32,0.24,0.24,0.32,0.42,0.58];
+    const lfoRates=[0.07,0.11,0.17,0.23,0.31,0.41,0.59,0.83];
+    for (let i=0;i<NUM_PAIRS;i++) { state.sliderValues[i]=defaults[i]; state.lfoAmountValues[i]=0; state.lfoRateValues[i]=lfoRates[i]; }
+  }
+
+  function init() {
+    assignEls();
+    populateSelects();
+    initDefaults();
+    buildSliderUI();
+    bindEvents();
+    loadPresetsFromStorage();
+    renderPresetList();
+    updateReadouts();
+    refreshFrequenciesAndLabels();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
