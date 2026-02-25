@@ -7,7 +7,7 @@ It is designed for creating evolving sine textures, harmonic drones, beating pat
 ## Demo
 
 Live demo:  
-**https://www.unusable.ai/harmonic-tenstion-engine/** 
+https://www.unusable.ai/harmonic-tension-engine/
 
 ---
 
